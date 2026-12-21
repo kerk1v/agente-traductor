@@ -1,6 +1,6 @@
 # agente-traductor
 
-Servicio web [Quarkus 4.0](https://quarkus.io/) que recibe la descripción completa de un producto
+Servicio web [Quarkus 4.0](https://quarkus.io/) que recibe el nombre de un producto
 de supermercado en español y devuelve:
 
 - la **traducción completa** en **catalán** y en **euskera** (euskara batua), y
@@ -14,7 +14,7 @@ estructurada (`responseSchema`) para que la respuesta sea siempre parseable.
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| `POST` | `/api/v1/traducciones` | Traduce una descripción de producto |
+| `POST` | `/api/v1/traducciones` | Traduce el nombre de un producto |
 | `GET`  | `/q/health` | Estado (liveness + readiness) |
 | `GET`  | `/q/swagger-ui` | Documentación interactiva (Swagger UI) |
 | `GET`  | `/q/openapi` | Especificación OpenAPI (YAML; `?format=json` para JSON) |
@@ -25,7 +25,6 @@ estructurada (`responseSchema`) para que la respuesta sea siempre parseable.
 
 ```json
 {
-  "descripcion": "Leche entera UHT Pascual 1L. Ingredientes: leche entera de vaca (3,5% materia grasa). Conservación: ambiente. Una vez abierto, conservar en nevera (2-6 °C) y consumir en 3 días. Envasado en atmósfera protectora. Producto originario de España.",
   "nombre": "Leche entera UHT Pascual 1L",
   "longitudMaximaTicket": 40
 }
@@ -33,9 +32,10 @@ estructurada (`responseSchema`) para que la respuesta sea siempre parseable.
 
 | Campo | Obligatorio | Descripción |
 |-------|-------------|-------------|
-| `descripcion` | Sí | Descripción completa del producto en español. Máximo 8000 caracteres. |
-| `nombre` | No | Nombre corto del producto; se usa como contexto para la etiqueta del tique. Máximo 200 caracteres. |
+| `nombre` | Sí | Nombre del producto en español. Máximo 200 caracteres. |
 | `longitudMaximaTicket` | No | Longitud máxima deseada de la etiqueta del tique, entre 20 y 80 caracteres. Por defecto 40. |
+
+Los campos desconocidos se ignoran. Si se envía `descripcion`, no se usa: la entrada es solo el nombre.
 
 ### Respuesta (`200 OK`)
 
@@ -43,28 +43,27 @@ Ejemplo real de respuesta:
 
 ```json
 {
-  "descripcion": "Leche entera UHT Pascual 1L. Ingredientes: leche entera de vaca (3,5% materia grasa). Conservación: ambiente. Una vez abierto, conservar en nevera (2-6 °C) y consumir en 3 días. Envasado en atmósfera protectora. Producto originario de España.",
+  "nombre": "Leche entera UHT Pascual 1L",
   "traduccionCompleta": {
-    "catalan": "Llet sencera UHT Pascual 1L. Ingredients: llet sencera de vaca (3,5% matèria grassa). Conservació: ambient. Un cop obert, conservar a la nevera (2-6 °C) i consumir en 3 dies. Envasat en atmosfera protectora. Producte originari d'Espanya.",
-    "euskera": "Pascual UHT esne osoa 1L. Osagaiak: behiaren esne osoa (% 3,5eko gantz-kopurua). Kontserbazioa: giro-tenperaturan. Behin irekita, hozkailuan gorde (2-6 °C) eta 3 eguneko epean kontsumitu. Atmosfera babestuan ontziratua. Espainiako jatorrizko produktua."
+    "catalan": "Llet sencera UHT Pascual 1L",
+    "euskera": "Esne osoa UHT Pascual 1L"
   },
   "traduccionTicket": {
     "catalan": "LLET SENCERA UHT PASCUAL 1L",
-    "euskera": "PASCUAL ESNE OSOA UHT 1L"
+    "euskera": "ESNE OSOA UHT PASCUAL 1L"
   },
   "modelo": "gemini-3.5-flash-lite",
   "consumo": {
-    "tokensEntrada": 447,
-    "tokensSalida": 254,
-    "tokensTotales": 701
+    "tokensEntrada": 331,
+    "tokensSalida": 103,
+    "tokensTotales": 434
   }
 }
 ```
 
-- `traduccionCompleta`: traducción fiel e íntegra de toda la descripción (etiqueta, ficha de producto, web).
+- `traduccionCompleta`: traducción fiel e íntegra del nombre del producto (etiqueta, ficha de producto, web).
 - `traduccionTicket`: versión abreviada para la línea del tique de TPV: mayúsculas, una línea, sin punto
-  final, con tipo de producto, marca, variante y formato/cantidad; omite ingredientes, conservación y
-  textos promocionales.
+  final, con tipo de producto, marca, variante y formato/cantidad.
 - `modelo`: modelo de Gemini que ha respondido.
 - `consumo`: tokens informados por Gemini (puede ser `null` si el proveedor no los devuelve).
 
@@ -82,7 +81,7 @@ Todos los errores devuelven JSON con la forma:
 
 | HTTP | Cuándo |
 |------|--------|
-| `400` | Falta `descripcion`, está en blanco, longitudes fuera de rango, JSON mal formado o cuerpo vacío |
+| `400` | Falta `nombre`, está en blanco, longitudes fuera de rango, JSON mal formado o cuerpo vacío |
 | `404` | Ruta desconocida |
 | `405` | Método HTTP no permitido |
 | `415` | `Content-Type` distinto de `application/json` |
@@ -137,7 +136,7 @@ Prueba rápida:
 ```bash
 curl -sS -X POST http://localhost:8080/api/v1/traducciones \
   -H 'Content-Type: application/json' \
-  -d '{"descripcion":"Leche entera UHT Pascual 1L. Ingredientes: leche entera de vaca (3,5% materia grasa).","nombre":"Leche entera UHT Pascual 1L"}'
+  -d '{"nombre":"Leche entera UHT Pascual 1L"}'
 ```
 
 ### Docker
@@ -160,7 +159,7 @@ docker run --rm -p 8080:8080 -e GEMINI_API_KEY=tu-clave agente-traductor
 mvn test
 ```
 
-La suite (25 pruebas) usa un cliente falso de Gemini (`GeminiClientFalso`), por lo que **no gasta
+La suite (26 pruebas) usa un cliente falso de Gemini (`GeminiClientFalso`), por lo que **no gasta
 cuota ni necesita clave**: cubre la traducción completa y de ticket, la validación de la petición,
 el prompt y el esquema JSON enviados a Gemini, los reintentos, el mapeo de errores (400/404/429/503),
 las respuestas JSON de error (400/404/405/415) y la salud con y sin `GEMINI_API_KEY`.

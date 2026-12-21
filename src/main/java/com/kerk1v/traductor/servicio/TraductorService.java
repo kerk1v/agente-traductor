@@ -32,16 +32,15 @@ public class TraductorService {
             throw new SolicitudInvalidaException(errores);
         }
 
-        String descripcion = peticion.descripcion().strip();
-        String nombre = peticion.nombre() == null || peticion.nombre().isBlank() ? null : peticion.nombre().strip();
+        String nombre = peticion.nombre().strip();
         int longitudTicket = peticion.longitudMaximaTicket() != null
                 ? peticion.longitudMaximaTicket()
                 : config.ticketMaxLength();
 
-        ResultadoTraduccion resultado = gemini.traducir(descripcion, nombre, longitudTicket);
+        ResultadoTraduccion resultado = gemini.traducir(nombre, longitudTicket);
 
         Consumo consumo = resultado.consumo();
-        return new TraduccionResponse(descripcion, resultado.completa(), resultado.ticket(), resultado.modelo(), consumo);
+        return new TraduccionResponse(nombre, resultado.completa(), resultado.ticket(), resultado.modelo(), consumo);
     }
 
     private static List<String> validar(TraduccionRequest peticion) {
@@ -50,13 +49,9 @@ public class TraductorService {
             errores.add("El cuerpo de la petición es obligatorio y debe ser un objeto JSON.");
             return errores;
         }
-        if (peticion.descripcion() == null || peticion.descripcion().isBlank()) {
-            errores.add("El campo 'descripcion' es obligatorio y no puede estar vacío.");
-        } else if (peticion.descripcion().strip().length() > GeminiTraductor.MAX_DESCRIPCION) {
-            errores.add("El campo 'descripcion' no puede superar los " + GeminiTraductor.MAX_DESCRIPCION
-                    + " caracteres.");
-        }
-        if (peticion.nombre() != null && peticion.nombre().strip().length() > GeminiTraductor.MAX_NOMBRE) {
+        if (peticion.nombre() == null || peticion.nombre().isBlank()) {
+            errores.add("El campo 'nombre' es obligatorio y no puede estar vacío.");
+        } else if (peticion.nombre().strip().length() > GeminiTraductor.MAX_NOMBRE) {
             errores.add("El campo 'nombre' no puede superar los " + GeminiTraductor.MAX_NOMBRE + " caracteres.");
         }
         if (peticion.longitudMaximaTicket() != null

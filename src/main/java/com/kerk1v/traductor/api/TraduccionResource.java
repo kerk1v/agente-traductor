@@ -21,7 +21,7 @@ import com.kerk1v.traductor.servicio.TraductorService;
 @Path("/api/v1/traducciones")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Tag(name = "Traducciones", description = "Traducción de descripciones de productos de supermercado del español al catalán y al euskera")
+@Tag(name = "Traducciones", description = "Traducción de nombres de productos de supermercado del español al catalán y al euskera")
 public class TraduccionResource {
 
     private final TraductorService traductor;
@@ -33,12 +33,12 @@ public class TraduccionResource {
 
     @POST
     @Operation(
-            summary = "Traduce una descripción de producto de supermercado",
-            description = "Recibe la descripción completa en español y devuelve la traducción completa y una versión "
+            summary = "Traduce el nombre de un producto de supermercado",
+            description = "Recibe el nombre del producto en español y devuelve su traducción completa y una versión "
                     + "abreviada para el tique de TPV, ambas en catalán y en euskera, usando Google Gemini Flash.")
     @APIResponse(responseCode = "200", description = "Traducción generada",
             content = @Content(schema = @Schema(implementation = TraduccionResponse.class)))
-    @APIResponse(responseCode = "400", description = "Petición inválida (falta 'descripcion', longitudes fuera de rango, JSON mal formado)",
+    @APIResponse(responseCode = "400", description = "Petición inválida (falta 'nombre', longitudes fuera de rango, JSON mal formado)",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @APIResponse(responseCode = "502", description = "Error del proveedor de traducción (Gemini rechazó la petición o devolvió una respuesta no válida)",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

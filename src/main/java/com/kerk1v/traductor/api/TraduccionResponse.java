@@ -8,10 +8,10 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @Schema(description = "Traducción completa y traducción abreviada para tique de TPV, en catalán y en euskera")
 public record TraduccionResponse(
 
-        @Schema(description = "Descripción original en español, recortada de espacios al principio y al final")
-        String descripcion,
+        @Schema(description = "Nombre original del producto en español, recortado de espacios al principio y al final")
+        String nombre,
 
-        @Schema(description = "Traducción completa e íntegra de la descripción, para etiqueta, ficha de producto o web")
+        @Schema(description = "Traducción completa e íntegra del nombre del producto, para etiqueta, ficha de producto o web")
         TextosBilingues traduccionCompleta,
 
         @Schema(description = "Traducción abreviada y sensata para la línea de un tique de TPV (una línea, mayúsculas, longitud limitada)")

@@ -50,7 +50,7 @@ class SinApiKeyTest {
     @Test
     void traduccionDevuelve503SinApiKey() {
         given().contentType(ContentType.JSON)
-                .body("{\"descripcion\":\"Leche entera UHT 1L\"}")
+                .body("{\"nombre\":\"Leche entera UHT 1L\"}")
                 .when().post("/api/v1/traducciones")
                 .then()
                 .statusCode(503)

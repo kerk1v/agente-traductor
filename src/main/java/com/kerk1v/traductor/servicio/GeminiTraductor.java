@@ -32,27 +32,25 @@ public class GeminiTraductor {
 
     private static final Logger LOG = Logger.getLogger(GeminiTraductor.class);
 
-    static final int MAX_DESCRIPCION = 8000;
     static final int MAX_NOMBRE = 200;
     static final int MIN_LONGITUD_TICKET = 20;
     static final int MAX_LONGITUD_TICKET = 80;
 
     private static final String INSTRUCCION_SISTEMA = """
-            Eres un traductor profesional especializado en etiquetado y descripciones de productos de \
-            supermercado (gran consumo).
+            Eres un traductor profesional especializado en nombres de productos de supermercado \
+            (gran consumo).
             Traduces del español al catalán y al euskera (euskara batua), con la terminología natural de la \
             distribución minorista en Cataluña y en el País Vasco.
 
             Reglas:
-            1. "completa" debe ser la traducción fiel e íntegra de toda la descripción: no omitas ni añadas información.
-            2. Conserva literalmente marcas, cifras, unidades, porcentajes, códigos E, denominaciones legales y saltos de línea.
-            3. Usa la terminología correcta de etiquetado (ingredientes, alérgenos, conservación, información nutricional) en cada idioma.
+            1. "completa" debe ser la traducción fiel e íntegra del nombre del producto: no omitas ni añadas \
+            información y mantenlo como nombre de producto, no como frase.
+            2. Conserva literalmente marcas, cifras, unidades, porcentajes, códigos E y denominaciones legales.
+            3. Usa la terminología correcta de producto (tipo de producto, variante, sabor, formato o cantidad) en cada idioma.
             4. "ticket" es una versión abreviada y sensata para la línea de un tique de TPV (caja): en MAYÚSCULAS, \
             en una sola línea, sin punto final y con una longitud máxima de __MAX_TICKET__ caracteres en cada idioma.
                Debe conservar lo esencial para identificar el producto en el tique: tipo de producto, marca, variante \
             y formato o cantidad.
-               Omite ingredientes, información nutricional, consejos de conservación y textos promocionales. \
-            Mantén un aviso solo si es imprescindible (por ejemplo, un alérgeno crítico) y cabe en el límite.
                No inventes abreviaturas incomprensibles.
             5. Devuelve únicamente el JSON solicitado, sin comentarios ni texto adicional.
             """;
@@ -68,7 +66,7 @@ public class GeminiTraductor {
         this.mapper = mapper;
     }
 
-    public ResultadoTraduccion traducir(String descripcion, String nombre, int longitudMaximaTicket) {
+    public ResultadoTraduccion traducir(String nombre, int longitudMaximaTicket) {
         String apiKey = config.apiKey().orElse("");
         if (apiKey.isBlank()) {
             throw new GeminiException(503,
@@ -80,7 +78,7 @@ public class GeminiTraductor {
             throw new GeminiException(503, "El servicio no está configurado: GEMINI_MODEL está vacío.");
         }
 
-        GeminiRequest peticion = construirPeticion(descripcion, nombre, longitudMaximaTicket);
+        GeminiRequest peticion = construirPeticion(nombre, longitudMaximaTicket);
         long inicio = System.nanoTime();
         GeminiResponse respuesta = invocarConReintentos(modelo, apiKey, peticion);
         String texto = extraerTexto(respuesta);
@@ -112,19 +110,16 @@ public class GeminiTraductor {
         return modelo.strip().replaceFirst("^models/", "");
     }
 
-    private GeminiRequest construirPeticion(String descripcion, String nombre, int longitudMaximaTicket) {
+    private GeminiRequest construirPeticion(String nombre, int longitudMaximaTicket) {
         GeminiRequest.GeminiContent sistema = new GeminiRequest.GeminiContent(
                 null,
                 List.of(new GeminiRequest.GeminiPart(
                         INSTRUCCION_SISTEMA.replace("__MAX_TICKET__", String.valueOf(longitudMaximaTicket)))));
 
         StringBuilder prompt = new StringBuilder();
-        prompt.append("Descripción del producto en español:\n\"\"\"\n")
-                .append(descripcion)
+        prompt.append("Nombre del producto en español:\n\"\"\"\n")
+                .append(nombre)
                 .append("\n\"\"\"\n");
-        if (nombre != null && !nombre.isBlank()) {
-            prompt.append("Nombre del producto: ").append(nombre).append('\n');
-        }
         prompt.append("Longitud máxima de cada etiqueta de ticket: ")
                 .append(longitudMaximaTicket)
                 .append(" caracteres.\n");

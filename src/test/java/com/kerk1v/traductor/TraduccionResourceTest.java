@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -29,10 +30,10 @@ class TraduccionResourceTest {
     private static final String RUTA = "/api/v1/traducciones";
 
     private static final String JSON_GEMINI_VALIDO = """
-            {"completa":{"catalan":"Llet sencera UHT Pascual 1L. Ingredients: llet sencera de vaca (3,5% matèria grassa).","euskera":"Pascual UHT esne osoa 1L. Osagaiak: behiaren esne osoa (3,5% gantza)."},"ticket":{"catalan":"LLET SENCERA UHT PASCUAL 1L","euskera":"PASCUAL UHT ESNE OSOA 1L"}}""";
+            {"completa":{"catalan":"Llet sencera UHT Pascual 1L","euskera":"Pascual UHT esne osoa 1L"},"ticket":{"catalan":"LLET SENCERA UHT PASCUAL 1L","euskera":"PASCUAL UHT ESNE OSOA 1L"}}""";
 
     private static final String PETICION_VALIDA = """
-            {"descripcion":"  Leche entera UHT Pascual 1L. Ingredientes: leche entera de vaca (3,5% materia grasa).  ","nombre":"Leche entera UHT Pascual 1L"}""";
+            {"nombre":"  Leche entera UHT Pascual 1L  "}""";
 
     @Inject
     @RestClient
@@ -44,18 +45,16 @@ class TraduccionResourceTest {
     }
 
     @Test
-    void traduceDescripcionCompletaYTicket() {
+    void traduceNombreCompletoYTicket() {
         gemini.responderConJson(JSON_GEMINI_VALIDO);
 
         given().contentType(ContentType.JSON).body(PETICION_VALIDA)
                 .when().post(RUTA)
                 .then()
                 .statusCode(200)
-                .body("descripcion", equalTo("Leche entera UHT Pascual 1L. Ingredientes: leche entera de vaca (3,5% materia grasa)."))
-                .body("traduccionCompleta.catalan",
-                        equalTo("Llet sencera UHT Pascual 1L. Ingredients: llet sencera de vaca (3,5% matèria grassa)."))
-                .body("traduccionCompleta.euskera",
-                        equalTo("Pascual UHT esne osoa 1L. Osagaiak: behiaren esne osoa (3,5% gantza)."))
+                .body("nombre", equalTo("Leche entera UHT Pascual 1L"))
+                .body("traduccionCompleta.catalan", equalTo("Llet sencera UHT Pascual 1L"))
+                .body("traduccionCompleta.euskera", equalTo("Pascual UHT esne osoa 1L"))
                 .body("traduccionTicket.catalan", equalTo("LLET SENCERA UHT PASCUAL 1L"))
                 .body("traduccionTicket.euskera", equalTo("PASCUAL UHT ESNE OSOA 1L"))
                 .body("modelo", equalTo("gemini-3.5-flash-lite"))
@@ -79,9 +78,9 @@ class TraduccionResourceTest {
         assertTrue(sistema.toUpperCase().contains("MAYÚSCULAS"), "El ticket debe pedirse en mayúsculas");
 
         String usuario = peticion.contents().get(0).parts().get(0).text();
-        assertTrue(usuario.contains("Leche entera UHT Pascual 1L. Ingredientes"));
-        assertTrue(usuario.contains("Nombre del producto: Leche entera UHT Pascual 1L"));
+        assertTrue(usuario.contains("Leche entera UHT Pascual 1L"));
         assertTrue(usuario.contains("40 caracteres"));
+        assertFalse(usuario.contains("Descripción"), "Solo se envía el nombre del producto, no una descripción");
 
         var propiedades = peticion.generationConfig().responseSchema().properties();
         assertTrue(propiedades.containsKey("completa"));
@@ -97,7 +96,7 @@ class TraduccionResourceTest {
 
         given().contentType(ContentType.JSON)
                 .body("""
-                        {"descripcion":"Leche entera UHT 1L","longitudMaximaTicket":30}""")
+                        {"nombre":"Leche entera UHT 1L","longitudMaximaTicket":30}""")
                 .when().post(RUTA)
                 .then()
                 .statusCode(200);
@@ -114,44 +113,62 @@ class TraduccionResourceTest {
 
         given().contentType(ContentType.JSON)
                 .body("""
-                        {"descripcion":"Leche entera UHT 1L","campoQueNoExiste":"x"}""")
+                        {"nombre":"Leche entera UHT 1L","campoQueNoExiste":"x"}""")
                 .when().post(RUTA)
                 .then()
                 .statusCode(200);
     }
 
     @Test
-    void rechazaPeticionSinDescripcion() {
+    void ignoraDescripcionSiSeEnviaYSoloUsaElNombre() {
+        gemini.responderConJson(JSON_GEMINI_VALIDO);
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"nombre":"Leche entera UHT 1L","descripcion":"Texto de descripcion que no debe usarse"}""")
+                .when().post(RUTA)
+                .then()
+                .statusCode(200)
+                .body("nombre", equalTo("Leche entera UHT 1L"));
+
+        String usuario = gemini.llamada(0).peticion().contents().get(0).parts().get(0).text();
+        assertTrue(usuario.contains("Leche entera UHT 1L"));
+        assertFalse(usuario.contains("Texto de descripcion"), "La descripción no debe enviarse a Gemini");
+    }
+
+    @Test
+    void rechazaPeticionSinNombre() {
         given().contentType(ContentType.JSON).body("{}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
                 .body("error", equalTo("Petición inválida"))
-                .body("detalles", hasItem(containsString("descripcion")));
+                .body("detalles", hasItem(containsString("nombre")));
 
         assertEquals(0, gemini.llamadas());
     }
 
     @Test
-    void rechazaDescripcionEnBlanco() {
-        given().contentType(ContentType.JSON).body("{\"descripcion\":\"   \"}")
+    void rechazaPeticionQueSoloTraeDescripcion() {
+        given().contentType(ContentType.JSON)
+                .body("{\"descripcion\":\"Leche entera UHT Pascual 1L. Ingredientes: leche de vaca.\"}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
                 .body("error", equalTo("Petición inválida"))
-                .body("detalles", hasItem(containsString("descripcion")));
+                .body("detalles", hasItem(containsString("nombre")));
 
         assertEquals(0, gemini.llamadas());
     }
 
     @Test
-    void rechazaDescripcionDemasiadoLarga() {
-        given().contentType(ContentType.JSON)
-                .body("{\"descripcion\":\"" + "a".repeat(8001) + "\"}")
+    void rechazaNombreEnBlanco() {
+        given().contentType(ContentType.JSON).body("{\"nombre\":\"   \"}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
-                .body("detalles", hasItem(containsString("8000")));
+                .body("error", equalTo("Petición inválida"))
+                .body("detalles", hasItem(containsString("nombre")));
 
         assertEquals(0, gemini.llamadas());
     }
@@ -159,11 +176,11 @@ class TraduccionResourceTest {
     @Test
     void rechazaNombreDemasiadoLargo() {
         given().contentType(ContentType.JSON)
-                .body("{\"descripcion\":\"Leche\",\"nombre\":\"" + "n".repeat(201) + "\"}")
+                .body("{\"nombre\":\"" + "n".repeat(201) + "\"}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
-                .body("detalles", hasItem(containsString("nombre")));
+                .body("detalles", hasItem(containsString("200")));
 
         assertEquals(0, gemini.llamadas());
     }
@@ -171,14 +188,14 @@ class TraduccionResourceTest {
     @Test
     void rechazaLongitudTicketFueraDeRango() {
         given().contentType(ContentType.JSON)
-                .body("{\"descripcion\":\"Leche\",\"longitudMaximaTicket\":10}")
+                .body("{\"nombre\":\"Leche\",\"longitudMaximaTicket\":10}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
                 .body("detalles", hasItem(containsString("longitudMaximaTicket")));
 
         given().contentType(ContentType.JSON)
-                .body("{\"descripcion\":\"Leche\",\"longitudMaximaTicket\":81}")
+                .body("{\"nombre\":\"Leche\",\"longitudMaximaTicket\":81}")
                 .when().post(RUTA)
                 .then()
                 .statusCode(400)
