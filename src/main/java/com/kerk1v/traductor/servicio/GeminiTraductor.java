@@ -51,7 +51,7 @@ public class GeminiTraductor {
             4. "ticket" es una versión abreviada y sensata para la línea de un tique de TPV (caja): en MAYÚSCULAS, \
             en una sola línea, sin punto final y con una longitud máxima de __MAX_TICKET__ caracteres en cada idioma.
                Debe conservar lo esencial para identificar el producto en el tique: tipo de producto, marca, variante \
-            y formato o cantidad.
+            y formato o cantidad. Prioriza mantener la marca y abrevia los otros términos.
                No inventes abreviaturas incomprensibles.
             5. Devuelve únicamente el JSON solicitado, sin comentarios ni texto adicional.
             """;
