@@ -57,6 +57,10 @@ Ejemplo real de respuesta:
     "tokensEntrada": 331,
     "tokensSalida": 103,
     "tokensTotales": 434
+  },
+  "metricas": {
+    "tiempoGeminiMs": 828,
+    "intentos": 1
   }
 }
 ```
@@ -66,6 +70,9 @@ Ejemplo real de respuesta:
   final, con tipo de producto, marca, variante y formato/cantidad.
 - `modelo`: modelo de Gemini que ha respondido.
 - `consumo`: tokens informados por Gemini (puede ser `null` si el proveedor no los devuelve).
+- `metricas.tiempoGeminiMs`: tiempo en milisegundos que ha tardado la API de Gemini en responder, desde
+  el primer intento hasta recibir la respuesta (incluye reintentos y sus esperas).
+- `metricas.intentos`: número de intentos realizados contra Gemini (1 si no hubo reintentos).
 
 La longitud del ticket es una instrucción del prompt: el modelo normalmente la respeta (en las pruebas
 reales devolvió 24-36 caracteres con límite 40), pero el servicio **no trunca** el texto si el modelo se

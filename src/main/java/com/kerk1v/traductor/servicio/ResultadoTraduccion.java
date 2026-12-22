@@ -1,6 +1,7 @@
 package com.kerk1v.traductor.servicio;
 
 import com.kerk1v.traductor.api.Consumo;
+import com.kerk1v.traductor.api.Metricas;
 import com.kerk1v.traductor.api.TextosBilingues;
 
 /**
@@ -9,5 +10,6 @@ import com.kerk1v.traductor.api.TextosBilingues;
 public record ResultadoTraduccion(TextosBilingues completa,
                                   TextosBilingues ticket,
                                   String modelo,
-                                  Consumo consumo) {
+                                  Consumo consumo,
+                                  Metricas metricas) {
 }

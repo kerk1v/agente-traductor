@@ -33,10 +33,17 @@ public class GeminiClientFalso implements GeminiClient {
 
     private final List<Llamada> llamadas = new ArrayList<>();
     private final Deque<Object> respuestas = new ArrayDeque<>();
+    private long retardoMs = 0;
 
     public void reiniciar() {
         llamadas.clear();
         respuestas.clear();
+        retardoMs = 0;
+    }
+
+    /** Simula una latencia de la API de Gemini en cada llamada. */
+    public void retardoMs(long retardoMs) {
+        this.retardoMs = retardoMs;
     }
 
     public void responderCon(GeminiResponse respuesta) {
@@ -65,6 +72,13 @@ public class GeminiClientFalso implements GeminiClient {
     @Override
     public GeminiResponse generarContenido(String modelo, String apiKey, GeminiRequest peticion) {
         llamadas.add(new Llamada(modelo, apiKey, peticion));
+        if (retardoMs > 0) {
+            try {
+                Thread.sleep(retardoMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         Object siguiente = respuestas.poll();
         if (siguiente == null) {
             throw new IllegalStateException("GeminiClientFalso: no hay respuesta programada");

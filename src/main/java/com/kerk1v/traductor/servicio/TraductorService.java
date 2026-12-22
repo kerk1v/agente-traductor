@@ -40,7 +40,8 @@ public class TraductorService {
         ResultadoTraduccion resultado = gemini.traducir(nombre, longitudTicket);
 
         Consumo consumo = resultado.consumo();
-        return new TraduccionResponse(nombre, resultado.completa(), resultado.ticket(), resultado.modelo(), consumo);
+        return new TraduccionResponse(nombre, resultado.completa(), resultado.ticket(), resultado.modelo(), consumo,
+                resultado.metricas());
     }
 
     private static List<String> validar(TraduccionRequest peticion) {

@@ -13,6 +13,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
 
 import com.kerk1v.traductor.api.Consumo;
+import com.kerk1v.traductor.api.Metricas;
 import com.kerk1v.traductor.api.TextosBilingues;
 import com.kerk1v.traductor.gemini.EsquemaRespuesta;
 import com.kerk1v.traductor.gemini.GeminiClient;
@@ -59,6 +60,10 @@ public class GeminiTraductor {
     private final GeminiConfig config;
     private final ObjectMapper mapper;
 
+    /** Respuesta de Gemini junto con el número de intentos realizados. */
+    private record Invocacion(GeminiResponse respuesta, int intentos) {
+    }
+
     @Inject
     public GeminiTraductor(@RestClient GeminiClient cliente, GeminiConfig config, ObjectMapper mapper) {
         this.cliente = cliente;
@@ -79,8 +84,10 @@ public class GeminiTraductor {
         }
 
         GeminiRequest peticion = construirPeticion(nombre, longitudMaximaTicket);
-        long inicio = System.nanoTime();
-        GeminiResponse respuesta = invocarConReintentos(modelo, apiKey, peticion);
+        long inicioGemini = System.nanoTime();
+        Invocacion invocacion = invocarConReintentos(modelo, apiKey, peticion);
+        long tiempoGeminiMs = (System.nanoTime() - inicioGemini) / 1_000_000;
+        GeminiResponse respuesta = invocacion.respuesta();
         String texto = extraerTexto(respuesta);
 
         ResultadoGemini resultado;
@@ -92,12 +99,12 @@ public class GeminiTraductor {
         }
         validarTraducciones(resultado);
 
-        long duracionMs = (System.nanoTime() - inicio) / 1_000_000;
         Consumo consumo = consumoDe(respuesta);
-        LOG.infof("Traducción generada con %s en %d ms (tokens=%s)",
-                modelo, duracionMs, consumo != null ? consumo.tokensTotales() : "n/d");
+        Metricas metricas = new Metricas(tiempoGeminiMs, invocacion.intentos());
+        LOG.infof("Traducción generada con %s; Gemini respondió en %d ms (%d intento(s), tokens=%s)",
+                modelo, tiempoGeminiMs, invocacion.intentos(), consumo != null ? consumo.tokensTotales() : "n/d");
 
-        return new ResultadoTraduccion(resultado.completa(), resultado.ticket(), modelo, consumo);
+        return new ResultadoTraduccion(resultado.completa(), resultado.ticket(), modelo, consumo, metricas);
     }
 
     /**
@@ -144,14 +151,14 @@ public class GeminiTraductor {
         return new GeminiRequest(List.of(usuario), sistema, generacion);
     }
 
-    private GeminiResponse invocarConReintentos(String modelo, String apiKey, GeminiRequest peticion) {
+    private Invocacion invocarConReintentos(String modelo, String apiKey, GeminiRequest peticion) {
         int intentos = 1 + Math.max(0, config.retries());
         int ultimoStatus = -1;
         WebApplicationException ultimoError = null;
 
         for (int intento = 1; intento <= intentos; intento++) {
             try {
-                return cliente.generarContenido(modelo, apiKey, peticion);
+                return new Invocacion(cliente.generarContenido(modelo, apiKey, peticion), intento);
             } catch (WebApplicationException e) {
                 ultimoError = e;
                 ultimoStatus = e.getResponse() != null ? e.getResponse().getStatus() : -1;

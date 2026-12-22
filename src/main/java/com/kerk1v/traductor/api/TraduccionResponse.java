@@ -21,5 +21,8 @@ public record TraduccionResponse(
         String modelo,
 
         @Schema(description = "Consumo de tokens informado por Gemini; puede ser null si el proveedor no lo devuelve")
-        Consumo consumo) {
+        Consumo consumo,
+
+        @Schema(description = "Métricas de rendimiento: tiempo de respuesta de la API de Gemini y número de intentos")
+        Metricas metricas) {
 }

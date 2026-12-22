@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,7 +61,9 @@ class TraduccionResourceTest {
                 .body("modelo", equalTo("gemini-3.5-flash-lite"))
                 .body("consumo.tokensEntrada", equalTo(120))
                 .body("consumo.tokensSalida", equalTo(180))
-                .body("consumo.tokensTotales", equalTo(300));
+                .body("consumo.tokensTotales", equalTo(300))
+                .body("metricas.intentos", equalTo(1))
+                .body("metricas.tiempoGeminiMs", greaterThanOrEqualTo(0));
 
         assertEquals(1, gemini.llamadas());
         GeminiClientFalso.Llamada llamada = gemini.llamada(0);
@@ -247,9 +250,26 @@ class TraduccionResourceTest {
                 .when().post(RUTA)
                 .then()
                 .statusCode(200)
-                .body("traduccionTicket.catalan", equalTo("LLET SENCERA UHT PASCUAL 1L"));
+                .body("traduccionTicket.catalan", equalTo("LLET SENCERA UHT PASCUAL 1L"))
+                .body("metricas.intentos", equalTo(2));
 
         assertEquals(2, gemini.llamadas());
+    }
+
+    @Test
+    void mideElTiempoDeRespuestaDeGemini() {
+        gemini.retardoMs(120);
+        gemini.responderConJson(JSON_GEMINI_VALIDO);
+
+        long tiempoGeminiMs = given().contentType(ContentType.JSON).body(PETICION_VALIDA)
+                .when().post(RUTA)
+                .then()
+                .statusCode(200)
+                .body("metricas.intentos", equalTo(1))
+                .extract().jsonPath().getLong("metricas.tiempoGeminiMs");
+
+        assertTrue(tiempoGeminiMs >= 100,
+                "metricas.tiempoGeminiMs debe reflejar la latencia simulada de 120 ms, fue " + tiempoGeminiMs);
     }
 
     @Test
